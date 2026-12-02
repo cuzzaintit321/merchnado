@@ -16,7 +16,10 @@ def etsy_discover(q):
     return rows,"Ranked by available favorites, not sales."
 
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+import time, threading
+_cache={}
+_lock=threading.Lock()
+_last_request=0
 def sources():
     return json.loads((Path(__file__).parent / "research/sources.json").read_text())
 
@@ -51,8 +54,28 @@ def discover(q, selected=""):
     def run(s):
         try: return indexed_search(s,q)
         except Exception: return [],"Search unavailable"
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        results=list(pool.map(run,targets))
+    # One request per marketplace for a niche; serialize requests and cache successes.
+    global _last_request
+    unique={}
+    for s in targets:
+        unique.setdefault(s["provider"],s)
+    targets=list(unique.values()) if q else targets
+    results=[]
+    with _lock:
+        for s in targets:
+            key=(s["provider"],q or s["url"])
+            cached=_cache.get(key)
+            if cached and time.monotonic()-cached[0]<900:
+                results.append(cached[1]); continue
+            time.sleep(max(0,3-(time.monotonic()-_last_request)))
+            result=run(s)
+            _last_request=time.monotonic()
+            _cache[key]=(_last_request,result)
+            results.append(result)
+            if not result[0] and "0 raw results" in result[1] and "0 engine warnings" not in result[1]:
+                for remaining in targets[len(results):]:
+                    results.append(([],"Skipped: upstream search unavailable; retry later"))
+                break
     rows=[]; messages=[]; seen=set()
     for s,(items,status) in zip(targets,results):
         messages.append(s["name"]+": "+status)
