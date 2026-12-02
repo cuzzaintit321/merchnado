@@ -49,43 +49,110 @@ def indexed_search(source, q):
         rows.append({"title":p.get("title",""),"url":url,"image":image,"favorites":None,"source":source["provider"],"signal":"Indexed listing; sales unknown"})
     return rows, f"{len(rows)} apparel matches from {len(payload.get('results', []))} raw results; {len(payload.get('unresponsive_engines', []))} engine warnings"
 
-def discover(q, selected=""):
+from html.parser import HTMLParser
+from urllib.robotparser import RobotFileParser
+from urllib.error import HTTPError
+
+class ListingParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.scripts=[]; self.active=False; self.parts=[]
+    def handle_starttag(self,tag,attrs):
+        if tag=="script" and dict(attrs).get("type","").lower()=="application/ld+json":
+            self.active=True; self.parts=[]
+    def handle_data(self,data):
+        if self.active: self.parts.append(data)
+    def handle_endtag(self,tag):
+        if tag=="script" and self.active:
+            self.scripts.append("".join(self.parts)); self.active=False
+
+def parse_products(html, source, url):
+    parser=ListingParser(); parser.feed(html)
+    rows=[]; seen=set()
+    host=urllib.parse.urlsplit(url).hostname.removeprefix("www.")
+    def visit(node):
+        if isinstance(node,list):
+            for n in node: visit(n)
+        elif isinstance(node,dict):
+            types=node.get("@type",[])
+            if isinstance(types,str): types=[types]
+            if "Product" in types:
+                title=node.get("name","")
+                link=urllib.parse.urljoin(url,node.get("url","")) if isinstance(node.get("url"),str) else ""
+                p=urllib.parse.urlsplit(link)
+                img=node.get("image","")
+                if isinstance(img,list): img=img[0] if img else ""
+                if isinstance(img,dict): img=img.get("url","")
+                if isinstance(title,str) and is_apparel(title) and p.scheme=="https" and (p.hostname or "").removeprefix("www.")==host and link not in seen:
+                    seen.add(link)
+                    rows.append({"title":title,"url":link,"image":img if isinstance(img,str) and img.startswith("https://") else "","source":source["provider"],"favorites":None,"signal":"Marketplace structured listing; sales unknown"})
+            for value in node.values():
+                if isinstance(value,(list,dict)): visit(value)
+    for script in parser.scripts:
+        try: visit(json.loads(script))
+        except (ValueError,TypeError,RecursionError): continue
+    return rows[:100]
+
+def direct_search(source,q):
+    # Only enable hosts for which the operator has confirmed automated access.
+    url=source["url"]
+    if q:
+        url=marketplace_links(q+" t shirt").get(source["provider"],url)
+    p=urllib.parse.urlsplit(url)
+    host=p.hostname.removeprefix("www.")
+    allowed={h.strip() for h in os.environ.get("MERCHNADO_ALLOWED_HOSTS","").split(",")}
+    if host not in allowed:
+        return [],"Direct access not enabled: confirm marketplace permission or use authorized API"
+    agent="MerchNadoResearch/1.0"
+    class SameHostRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            target=urllib.parse.urlsplit(newurl)
+            if target.scheme!="https" or (target.hostname or "").removeprefix("www.")!=host:
+                raise ValueError("Cross-host redirect refused")
+            return super().redirect_request(req,fp,code,msg,headers,newurl)
+    opener=urllib.request.build_opener(SameHostRedirect())
+    def get(target):
+        with opener.open(urllib.request.Request(target,headers={"User-Agent":agent,"Accept":"text/html,text/plain"}),timeout=12) as response:
+            return response.read(4000000).decode("utf-8","replace")
+    robots=RobotFileParser()
+    try:
+        robots.parse(get(p.scheme+"://"+p.netloc+"/robots.txt").splitlines())
+    except HTTPError as exc:
+        if exc.code!=404: return [],"Robots policy unavailable; skipped"
+        robots.parse([])
+    if not robots.can_fetch(agent,url): return [],"Robots policy disallows this path; skipped"
+    html=get(url)
+    if re.search(r"robot check|verify you are human|captcha challenge|access denied",html[:15000],re.I):
+        return [],"Marketplace access challenge; stopped"
+    rows=parse_products(html,source,url)
+    return rows,f"{len(rows)} structured apparel listings" if rows else "No supported product data in page; API or permitted adapter required"
+
+def discover(q,selected=""):
     targets=[s for s in sources() if not selected or s["url"]==selected]
-    def run(s):
-        try: return indexed_search(s,q)
-        except Exception: return [],"Search unavailable"
-    # One request per marketplace for a niche; serialize requests and cache successes.
-    global _last_request
-    unique={}
+    if q and not selected:
+        targets=list({s["provider"]:s for s in reversed(targets)}.values())
+    rows=[]; messages=[]; seen=set()
     for s in targets:
-        unique.setdefault(s["provider"],s)
-    targets=list(unique.values()) if q else targets
-    results=[]
-    with _lock:
-        for s in targets:
-            key=(s["provider"],q or s["url"])
+        key=("direct",s["url"],q)
+        with _lock:
             cached=_cache.get(key)
             if cached and time.monotonic()-cached[0]<900:
-                results.append(cached[1]); continue
-            time.sleep(max(0,3-(time.monotonic()-_last_request)))
-            result=run(s)
-            _last_request=time.monotonic()
-            _cache[key]=(_last_request,result)
-            results.append(result)
-            if not result[0] and "0 raw results" in result[1] and "0 engine warnings" not in result[1]:
-                for remaining in targets[len(results):]:
-                    results.append(([],"Skipped: upstream search unavailable; retry later"))
-                break
-    rows=[]; messages=[]; seen=set()
-    for s,(items,status) in zip(targets,results):
+                items,status=cached[1]
+            else:
+                try:
+                    if s["provider"]=="Etsy" and os.environ.get("ETSY_API_KEY"):
+                        items,status=etsy_discover(q or "t shirt")
+                    else:
+                        items,status=direct_search(s,q)
+                    if not items and os.environ.get("MERCHNADO_SEARCH_FALLBACK")=="1":
+                        items,fallback=indexed_search(s,q); status+="; fallback: "+fallback
+                except HTTPError as exc:
+                    items,status=[],f"Marketplace HTTP {exc.code}; stopped"
+                except Exception as exc:
+                    items,status=[],f"Source unavailable ({type(exc).__name__})"
+                _cache[key]=(time.monotonic(),(items,status))
         messages.append(s["name"]+": "+status)
         for item in items:
-            if item["url"] not in seen:
+            if item["url"] not in seen and is_apparel(item["title"]):
                 seen.add(item["url"]); rows.append(item)
-    if q and os.environ.get("ETSY_API_KEY") and (not selected or any(s["provider"]=="Etsy" for s in targets)):
-        try:
-            items,status=etsy_discover(q)
-            rows.extend(i for i in items if i["url"] not in seen and is_apparel(i["title"]))
-            messages.append("Etsy API: "+status)
-        except Exception: messages.append("Etsy API unavailable")
     return rows," | ".join(messages)
