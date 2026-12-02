@@ -1,4 +1,4 @@
-import os, json, urllib.request, urllib.parse
+import os, json, urllib.request, urllib.parse, re
 def marketplace_links(q):
     q=urllib.parse.quote_plus(q)
     return {"Etsy":"https://www.etsy.com/search?q="+q,"Amazon":"https://www.amazon.com/s?k="+q,"TeePublic":"https://www.teepublic.com/t-shirts?query="+q,"Redbubble":"https://www.redbubble.com/shop/?query="+q,"Google Trends":"https://trends.google.com/trends/explore?geo=US&q="+q}
@@ -20,17 +20,22 @@ from concurrent.futures import ThreadPoolExecutor
 def sources():
     return json.loads((Path(__file__).parent / "research/sources.json").read_text())
 
+def is_apparel(title):
+    title=title.lower()
+    return bool(re.search(r"\b(?:t[ -]?shirts?|tee shirts?|graphic tees?|tees?|hoodies?|sweatshirts?)\b",title)) and not bool(re.search(r"\b(?:ebook|paperback|hardcover|audiobook|kindle edition|digital download|svg bundle|png bundle)\b",title))
+
 def indexed_search(source, q):
     # Use an explicitly configured search service, not direct marketplace scraping.
     endpoint=os.environ.get("SEARXNG_URL","").rstrip("/")
     if not endpoint: return [], "Search service not configured"
     host=urllib.parse.urlsplit(source["url"]).hostname
-    terms=q or source["name"]
-    query="site:"+host+" "+terms
+    terms=(q+" graphic t-shirt" if q else source["name"]+" graphic t-shirt")
+    query="site:"+host+" "+terms+" -books -paperback -hardcover"
     req=urllib.request.Request(endpoint+"/search?"+urllib.parse.urlencode({"q":query,"format":"json","categories":"general"}),headers={"Accept":"application/json"})
     with urllib.request.urlopen(req,timeout=15) as response: payload=json.load(response)
     rows=[]
-    for p in payload.get("results",[])[:25]:
+    for p in payload.get("results",[])[:50]:
+        if not is_apparel(p.get("title","")): continue
         url=p.get("url","")
         parsed=urllib.parse.urlsplit(url)
         if parsed.scheme!="https" or parsed.hostname not in (host,host.removeprefix("www.")): continue
@@ -57,7 +62,7 @@ def discover(q, selected=""):
     if q and os.environ.get("ETSY_API_KEY") and (not selected or any(s["provider"]=="Etsy" for s in targets)):
         try:
             items,status=etsy_discover(q)
-            rows.extend(i for i in items if i["url"] not in seen)
+            rows.extend(i for i in items if i["url"] not in seen and is_apparel(i["title"]))
             messages.append("Etsy API: "+status)
         except Exception: messages.append("Etsy API unavailable")
     return rows," | ".join(messages)
