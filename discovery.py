@@ -29,8 +29,8 @@ def indexed_search(source, q):
     endpoint=os.environ.get("SEARXNG_URL","").rstrip("/")
     if not endpoint: return [], "Search service not configured"
     host=urllib.parse.urlsplit(source["url"]).hostname
-    terms=(q+" graphic t-shirt" if q else source["name"]+" graphic t-shirt")
-    query="site:"+host+" "+terms+" -books -paperback -hardcover"
+    terms=(q+" t shirt" if q else source["name"])
+    query="site:"+host.removeprefix("www.")+" "+terms
     req=urllib.request.Request(endpoint+"/search?"+urllib.parse.urlencode({"q":query,"format":"json","categories":"general"}),headers={"Accept":"application/json"})
     with urllib.request.urlopen(req,timeout=15) as response: payload=json.load(response)
     rows=[]
@@ -40,11 +40,11 @@ def indexed_search(source, q):
         parsed=urllib.parse.urlsplit(url)
         if parsed.scheme!="https" or parsed.hostname not in (host,host.removeprefix("www.")): continue
         path=parsed.path
-        if not any(x in path for x in ("/dp/","/gp/product/","/listing/","/t-shirt/","/i/","/people/")): continue
+        if not any(x in path for x in ("/dp/","/gp/product/","/listing/","/t-shirt/","/t-shirts/","/i/","/people/")): continue
         image=p.get("img_src") or p.get("thumbnail") or ""
         if not isinstance(image,str) or not image.startswith("https://"): image=""
         rows.append({"title":p.get("title",""),"url":url,"image":image,"favorites":None,"source":source["provider"],"signal":"Indexed listing; sales unknown"})
-    return rows, str(len(rows))+" indexed listings"
+    return rows, f"{len(rows)} apparel matches from {len(payload.get('results', []))} raw results; {len(payload.get('unresponsive_engines', []))} engine warnings"
 
 def discover(q, selected=""):
     targets=[s for s in sources() if not selected or s["url"]==selected]
