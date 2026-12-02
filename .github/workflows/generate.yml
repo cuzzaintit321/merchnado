@@ -1,0 +1,34 @@
+name: Generate design
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: Original design brief
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: merchnado-generation
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python automation.py
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          DESIGN_BRIEF: ${{ inputs.brief }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: design
+          path: output/
+          retention-days: 30
