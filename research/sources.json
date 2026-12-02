@@ -20,5 +20,11 @@
     "provider": "Etsy",
     "url": "https://www.etsy.com/market/etsy_top_selling_t_shirts",
     "signal": "Market keyword discovery; not verified sales ranking"
+  },
+  {
+    "name": "Best Selling",
+    "provider": "Redbubble",
+    "url": "https://www.redbubble.com/shop/best+selling",
+    "signal": "Keyword discovery; not verified sales ranking"
   }
 ]
