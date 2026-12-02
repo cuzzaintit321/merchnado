@@ -129,8 +129,7 @@ def direct_search(source,q):
 
 def discover(q,selected=""):
     targets=[s for s in sources() if not selected or s["url"]==selected]
-    if q and not selected:
-        targets=list({s["provider"]:s for s in reversed(targets)}.values())
+    
     rows=[]; messages=[]; seen=set()
     for s in targets:
         key=("direct",s["url"],q)
@@ -143,9 +142,12 @@ def discover(q,selected=""):
                     if s["provider"]=="Etsy" and os.environ.get("ETSY_API_KEY"):
                         items,status=etsy_discover(q or "t shirt")
                     else:
-                        items,status=direct_search(s,q)
-                    if not items and os.environ.get("MERCHNADO_SEARCH_FALLBACK")=="1":
-                        items,fallback=indexed_search(s,q); status+="; fallback: "+fallback
+                        items,status=direct_search(s,"")
+                        if q:
+                            terms=q.casefold().split()
+                            items=[i for i in items if all(t in i["title"].casefold() for t in terms)]
+                            status+=f"; {len(items)} matching keyword"
+                    
                 except HTTPError as exc:
                     items,status=[],f"Marketplace HTTP {exc.code}; stopped"
                 except Exception as exc:
