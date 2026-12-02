@@ -26,5 +26,12 @@
     "provider": "Redbubble",
     "url": "https://www.redbubble.com/shop/best+selling",
     "signal": "Keyword discovery; not verified sales ranking"
+  },
+  {
+    "name": "Amazon Brand Store F18D2D53",
+    "provider": "Amazon",
+    "type": "competitor_store",
+    "url": "https://www.amazon.com/stores/page/F18D2D53-D2C9-4CA8-837B-9308DF8F4239",
+    "signal": "Storefront assortment; not verified sales ranking"
   }
 ]
