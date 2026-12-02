@@ -87,12 +87,13 @@ def export():
     return send_file(buf,mimetype="application/zip",as_attachment=True,download_name="merchnado-approved.zip")
 @app.get("/discovery")
 def discovery():
-    from discovery import discover, marketplace_links
+    from discovery import discover, marketplace_links, sources
     session.setdefault("csrf",secrets.token_hex(32))
     q=request.args.get("q","").strip()[:150]
     rows=[];message=""
-    if q:
-        try: rows,message=discover(q)
+    selected=request.args.get("source","")
+    if q or selected or request.args.get("scan"):
+        try: rows,message=discover(q,selected)
         except Exception: message="Marketplace request failed; check API access. Search links remain available."
-    return render_template("discovery.html",q=q,rows=rows,message=message,links=marketplace_links(q) if q else {},csrf=session["csrf"])
+    return render_template("discovery.html",q=q,rows=rows,message=message,sources=sources(),links=marketplace_links(q) if q else {},csrf=session["csrf"])
 if __name__=="__main__":app.run(host="127.0.0.1",port=8085)
