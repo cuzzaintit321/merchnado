@@ -1,0 +1,16 @@
+name: Validate studio
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile automation.py social.py research.py
+      - run: python research.py research/observations.csv
+      - run: python social.py --help
