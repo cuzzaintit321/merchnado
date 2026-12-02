@@ -85,4 +85,14 @@ def export():
         for r in rows: z.write(root/r["image"],"artwork/"+r["id"]+".png")
     buf.seek(0)
     return send_file(buf,mimetype="application/zip",as_attachment=True,download_name="merchnado-approved.zip")
+@app.get("/discovery")
+def discovery():
+    from discovery import discover, marketplace_links
+    session.setdefault("csrf",secrets.token_hex(32))
+    q=request.args.get("q","").strip()[:150]
+    rows=[];message=""
+    if q:
+        try: rows,message=discover(q)
+        except Exception: message="Marketplace request failed; check API access. Search links remain available."
+    return render_template("discovery.html",q=q,rows=rows,message=message,links=marketplace_links(q) if q else {},csrf=session["csrf"])
 if __name__=="__main__":app.run(host="127.0.0.1",port=8085)
