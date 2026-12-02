@@ -51,4 +51,38 @@ def art(ident):
     with db() as c: row=c.execute("SELECT image FROM designs WHERE id=?",(ident,)).fetchone()
     if not row or not row["image"]:abort(404)
     return send_from_directory(root,row["image"],as_attachment=request.args.get("download")=="1")
+@app.post("/design/<ident>/generate")
+def generate_art(ident):
+    import json, base64, io, urllib.request
+    key=os.environ.get("OPENAI_API_KEY")
+    if not key: abort(503,"Set OPENAI_API_KEY before starting the studio")
+    with db() as c: row=c.execute("SELECT * FROM designs WHERE id=?",(ident,)).fetchone()
+    if not row: abort(404)
+    prompt="Create original apparel artwork, transparent background, no existing brands or characters. "+row["title"]+" "+row["brief"]+" Revision feedback: "+row["notes"]
+    req=urllib.request.Request("https://api.openai.com/v1/images/generations",data=json.dumps({"model":os.environ.get("IMAGE_MODEL","gpt-image-1"),"prompt":prompt,"size":"1024x1536","background":"transparent","n":1}).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+    try:
+        with urllib.request.urlopen(req,timeout=180) as r: result=json.load(r)
+        im=Image.open(io.BytesIO(base64.b64decode(result["data"][0]["b64_json"]))).convert("RGBA")
+        lo,hi=im.getchannel("A").getextrema()
+        if lo==255 or hi==0: raise ValueError("Invalid transparency")
+        scale=min(5000/im.width,5500/im.height)
+        im=im.resize((round(im.width*scale),round(im.height*scale)),Image.Resampling.LANCZOS)
+        canvas=Image.new("RGBA",(5000,5500));canvas.alpha_composite(im,((5000-im.width)//2,(5500-im.height)//2))
+        filename=uuid.uuid4().hex+".png";canvas.save(root/filename)
+    except Exception:
+        app.logger.warning("Artwork generation failed")
+        abort(502,"Generation failed; check API configuration and billing")
+    with db() as c: c.execute("UPDATE designs SET image=?,status='Pending' WHERE id=?",(filename,ident))
+    return redirect("/")
+@app.get("/export")
+def export():
+    import io, zipfile, json
+    from flask import send_file
+    with db() as c: rows=c.execute("SELECT * FROM designs WHERE status='Approved' AND image IS NOT NULL").fetchall()
+    buf=io.BytesIO()
+    with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
+        z.writestr("catalog.json",json.dumps([dict(r) for r in rows],indent=2))
+        for r in rows: z.write(root/r["image"],"artwork/"+r["id"]+".png")
+    buf.seek(0)
+    return send_file(buf,mimetype="application/zip",as_attachment=True,download_name="merchnado-approved.zip")
 if __name__=="__main__":app.run(host="127.0.0.1",port=8085)
