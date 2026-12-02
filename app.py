@@ -95,5 +95,34 @@ def discovery():
     if q or selected or request.args.get("scan"):
         try: rows,message=discover(q,selected)
         except Exception: message="Marketplace request failed; check API access. Search links remain available."
+    if request.args.get("imported"):
+        import json
+        with db() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS research_listings(url TEXT PRIMARY KEY,payload TEXT)")
+            rows=[json.loads(r[0]) for r in conn.execute("SELECT payload FROM research_listings LIMIT 500")]
+        message="Saved imported references; sales unknown."
     return render_template("discovery.html",q=q,rows=rows,message=message,sources=sources(),links=marketplace_links(q) if q else {},csrf=session["csrf"])
+@app.post("/discovery/import")
+def import_discovery():
+    import json
+    from urllib.parse import urlsplit
+    from discovery import is_apparel
+    try: items=json.loads(request.form.get("listings",""))
+    except ValueError: abort(400,"Invalid JSON")
+    if not isinstance(items,list) or len(items)>500: abort(400,"Expected up to 500 listings")
+    rows=[]
+    for item in items:
+        if not isinstance(item,dict): continue
+        title=str(item.get("title",""))[:500]
+        url=str(item.get("url",""))
+        p=urlsplit(url)
+        host=(p.hostname or "").removeprefix("www.")
+        if p.scheme!="https" or host not in ("amazon.com","etsy.com","teepublic.com","redbubble.com") or not is_apparel(title): continue
+        image=str(item.get("image",""))
+        if not image.startswith("https://"): image=""
+        rows.append({"title":title,"url":url,"image":image,"source":host,"favorites":None,"signal":"Imported reference; sales unknown"})
+    with db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS research_listings(url TEXT PRIMARY KEY,payload TEXT)")
+        conn.executemany("INSERT OR REPLACE INTO research_listings VALUES(?,?)",[(i["url"],json.dumps(i)) for i in rows])
+    return redirect("/discovery?imported=1")
 if __name__=="__main__":app.run(host="127.0.0.1",port=8085)
