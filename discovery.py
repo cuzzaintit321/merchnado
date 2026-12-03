@@ -158,3 +158,39 @@ def discover(q,selected=""):
             if item["url"] not in seen and is_apparel(item["title"]):
                 seen.add(item["url"]); rows.append(item)
     return rows," | ".join(messages)
+
+def parse_saved_page(html, source):
+    """Extract references from an operator-supplied, permitted HTML snapshot."""
+    url=source["url"]
+    rows=parse_products(html,source,url)
+    seen={i["url"] for i in rows}
+    class Anchors(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.anchor=None
+        def handle_starttag(self,tag,attrs):
+            d=dict(attrs)
+            if tag=="a":
+                self.anchor={"href":d.get("href",""),"title":d.get("aria-label") or d.get("title") or "","text":[],"image":""}
+            elif tag=="img" and self.anchor is not None:
+                self.anchor["image"]=d.get("data-src") or d.get("src") or ""
+                if not self.anchor["title"]: self.anchor["title"]=d.get("alt") or ""
+        def handle_data(self,data):
+            if self.anchor is not None: self.anchor["text"].append(data)
+        def handle_endtag(self,tag):
+            if tag!="a" or self.anchor is None: return
+            a=self.anchor; self.anchor=None
+            link=urllib.parse.urljoin(url,a["href"])
+            p=urllib.parse.urlsplit(link)
+            host=urllib.parse.urlsplit(url).hostname.removeprefix("www.")
+            if p.scheme!="https" or (p.hostname or "").removeprefix("www.")!=host: return
+            if not re.search(r"/(?:dp|gp/product|listing|t-shirt|i)/",p.path): return
+            link=urllib.parse.urlunsplit((p.scheme,p.netloc,p.path,"",""))
+            title=a["title"] or " ".join(a["text"])
+            title=" ".join(title.split())[:500]
+            if not is_apparel(title) or link in seen: return
+            img=urllib.parse.urljoin(url,a["image"]) if a["image"] else ""
+            seen.add(link)
+            rows.append({"title":title,"url":link,"image":img if img.startswith("https://") else "","source":source["provider"],"favorites":None,"signal":"Saved page reference; sales unknown"})
+    Anchors().feed(html)
+    return rows[:500]
