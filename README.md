@@ -1,3 +1,5 @@
+![MerchNado](merchnado-cover.png)
+
 # MerchNado
 Research. Create. Approve. Repeat.
 
