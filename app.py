@@ -95,20 +95,32 @@ def discovery():
     if q or selected or request.args.get("scan"):
         try: rows,message=discover(q,selected)
         except Exception: message="Marketplace request failed; check API access. Search links remain available."
-    if request.args.get("imported"):
+    if request.args.get("imported") or q:
         import json
         with db() as conn:
             conn.execute("CREATE TABLE IF NOT EXISTS research_listings(url TEXT PRIMARY KEY,payload TEXT)")
-            rows=[json.loads(r[0]) for r in conn.execute("SELECT payload FROM research_listings LIMIT 500")]
-        message="Saved imported references; sales unknown."
+            saved=[json.loads(r[0]) for r in conn.execute("SELECT payload FROM research_listings LIMIT 500")]
+        known={i["url"] for i in rows}
+        rows.extend(i for i in saved if i["url"] not in known and all(t in i["title"].casefold() for t in q.casefold().split()))
+        if request.args.get("imported"): message=f"Saved references: {len(rows)}; sales unknown."
     return render_template("discovery.html",q=q,rows=rows,message=message,sources=sources(),links=marketplace_links(q) if q else {},csrf=session["csrf"])
 @app.post("/discovery/import")
 def import_discovery():
     import json
     from urllib.parse import urlsplit
     from discovery import is_apparel
-    try: items=json.loads(request.form.get("listings",""))
-    except ValueError: abort(400,"Invalid JSON")
+    if not secrets.compare_digest(request.form.get("csrf",""),session.get("csrf","missing")): abort(403)
+    upload=request.files.get("snapshot")
+    if upload and upload.filename:
+        from discovery import sources, parse_saved_page
+        source=next((s for s in sources() if s["url"]==request.form.get("source")),None)
+        if not source: abort(400,"Select a saved source")
+        raw=upload.read(8000001)
+        if len(raw)>8000000: abort(400,"HTML exceeds 8 MB")
+        items=parse_saved_page(raw.decode("utf-8","replace"),source)
+    else:
+        try: items=json.loads(request.form.get("listings",""))
+        except ValueError: abort(400,"Invalid JSON")
     if not isinstance(items,list) or len(items)>500: abort(400,"Expected up to 500 listings")
     rows=[]
     for item in items:
