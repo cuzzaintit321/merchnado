@@ -12,7 +12,18 @@ with db() as c:
     c.execute("CREATE TABLE IF NOT EXISTS designs(id TEXT PRIMARY KEY,title TEXT,niche TEXT,brief TEXT,status TEXT DEFAULT 'Pending',notes TEXT DEFAULT '',image TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP)")
 @app.before_request
 def protect():
-    if request.method=="POST" and not secrets.compare_digest(session.get("csrf","missing"),request.form.get("csrf","")): abort(403)
+    password = os.getenv("STUDIO_PASSWORD")
+    if password:
+        auth = request.authorization
+        if not (auth and auth.type == "basic" and auth.username == "admin"
+                and secrets.compare_digest((auth.password or "").encode(), password.encode())):
+            return "Sign in required", 401, {"WWW-Authenticate": 'Basic realm="MerchNado"'}
+    elif request.remote_addr not in ("127.0.0.1", "::1"):
+        abort(403)
+    if request.method == "POST":
+        token = session.get("csrf")
+        if not token or not secrets.compare_digest(token.encode(), request.form.get("csrf", "").encode()):
+            abort(403)
 @app.get("/")
 def home():
     session.setdefault("csrf",secrets.token_hex(32))
@@ -109,7 +120,6 @@ def import_discovery():
     import json
     from urllib.parse import urlsplit
     from discovery import is_apparel
-    if not secrets.compare_digest(request.form.get("csrf",""),session.get("csrf","missing")): abort(403)
     upload=request.files.get("snapshot")
     if upload and upload.filename:
         from discovery import sources, parse_saved_page

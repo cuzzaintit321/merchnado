@@ -22,3 +22,14 @@ class StudioTest(unittest.TestCase):
         self.assertEqual(response.mimetype,"image/png")
         response.close()
 if __name__=="__main__": unittest.main()
+
+class StudioAccess(unittest.TestCase):
+    def test_private_access(self):
+        from unittest.mock import patch
+        c = app.test_client()
+        with patch.dict(os.environ, {"STUDIO_PASSWORD":""}):
+            self.assertEqual(c.get("/", environ_overrides={"REMOTE_ADDR":"192.0.2.1"}).status_code, 403)
+            self.assertEqual(c.post("/design", data={"csrf":"missing"}).status_code, 403)
+        with patch.dict(os.environ, {"STUDIO_PASSWORD":"test-only"}):
+            self.assertEqual(c.get("/").status_code, 401)
+            self.assertEqual(c.get("/",auth=("admin","test-only")).status_code, 200)
