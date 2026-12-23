@@ -1,0 +1,375 @@
+* {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid #9475ff;
+  outline-offset: 2px;
+}
+
+body.studio-page {
+  margin: 0;
+  background: #10141e;
+  color: #eef2ff;
+  font: 15px system-ui, sans-serif;
+}
+
+.studio-page header,
+.studio-page main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 24px;
+}
+
+.studio-page h1 {
+  margin: 0;
+}
+
+.studio-page p,
+.studio-page small {
+  color: #aab5ca;
+}
+
+.studio-page input,
+.studio-page textarea,
+.studio-page select,
+.studio-page button {
+  font: inherit;
+  padding: 10px;
+  border: 1px solid #48536b;
+  border-radius: 8px;
+  background: #161d2a;
+  color: #ffffff;
+}
+
+.studio-page button {
+  cursor: pointer;
+  background: #5145cd;
+}
+
+.studio-page button:hover {
+  background: #6256dc;
+}
+
+.studio-page form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-page textarea {
+  width: 100%;
+}
+
+.studio-page .panel,
+.studio-page article {
+  background: #1b2230;
+  padding: 18px;
+  border: 1px solid #30394b;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.studio-page .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.studio-page .art {
+  width: 100%;
+  height: 240px;
+  object-fit: contain;
+  background: #111722;
+  border-radius: 8px;
+}
+
+.studio-page .stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.studio-page .stats div {
+  flex: 1;
+  min-width: 110px;
+  background: #1b2230;
+  padding: 18px;
+  border-radius: 12px;
+}
+
+.studio-page a {
+  color: #b9b5ff;
+}
+
+.studio-page label {
+  display: grid;
+  gap: 5px;
+}
+
+/* Discovery workspace */
+body.discovery-page {
+  margin: 0;
+  background: #0b0e17;
+  color: #edf0fa;
+  font: 15px system-ui, sans-serif;
+}
+
+.discovery-page a {
+  color: #b6a4ff;
+  text-decoration: none;
+}
+
+.discovery-page a:hover {
+  color: #ffffff;
+}
+
+.discovery-page aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 230px;
+  background: #111521;
+  border-right: 1px solid #252a3a;
+  padding: 28px 20px;
+}
+
+.discovery-page .brand {
+  font-size: 25px;
+  font-weight: 850;
+  letter-spacing: -1px;
+}
+
+.discovery-page .brand span {
+  color: #a58aff;
+}
+
+.discovery-page .sub {
+  color: #929bb2;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.discovery-page nav {
+  display: grid;
+  gap: 8px;
+  margin-top: 48px;
+}
+
+.discovery-page nav a {
+  padding: 14px;
+  border-radius: 9px;
+  color: #aeb6cb;
+}
+
+.discovery-page nav .active {
+  background: #29223f;
+  color: #c9b8ff;
+}
+
+.discovery-page main {
+  margin-left: 230px;
+  padding: 36px 48px;
+  max-width: 1600px;
+}
+
+.discovery-page .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.discovery-page .pill {
+  border: 1px solid #35394d;
+  padding: 8px 13px;
+  border-radius: 30px;
+  color: #aeb6cb;
+  font-size: 12px;
+}
+
+.discovery-page .hero {
+  background: radial-gradient(ellipse at top right, #34235d, transparent 65%), #151a29;
+  border: 1px solid #30344a;
+  border-radius: 20px;
+  padding: 34px;
+  margin-bottom: 24px;
+}
+
+.discovery-page h1 {
+  font-size: 36px;
+  letter-spacing: -1.4px;
+  margin: 8px 0;
+}
+
+.discovery-page h2 {
+  font-size: 19px;
+  margin: 0 0 16px;
+}
+
+.discovery-page p {
+  color: #aeb6cb;
+  line-height: 1.6;
+}
+
+.discovery-page form {
+  display: grid;
+  gap: 12px;
+}
+
+.discovery-page input,
+.discovery-page select,
+.discovery-page textarea,
+.discovery-page button {
+  font: inherit;
+  border-radius: 9px;
+  padding: 13px 15px;
+}
+
+.discovery-page input,
+.discovery-page select,
+.discovery-page textarea {
+  background: #0e1320;
+  border: 1px solid #343b50;
+  color: #ffffff;
+  min-width: 0;
+  width: 100%;
+}
+
+.discovery-page button {
+  border: 0;
+  background: #8c6af4;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.discovery-page button:hover {
+  background: #a186ff;
+}
+
+.discovery-page .search {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.discovery-page .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.discovery-page .panel,
+.discovery-page article {
+  background: #151a27;
+  border: 1px solid #282e40;
+  border-radius: 14px;
+  padding: 22px;
+}
+
+.discovery-page .market {
+  display: block;
+  font-weight: 700;
+}
+
+.discovery-page .market small {
+  display: block;
+  color: #939eb6;
+  font-weight: 400;
+  margin-top: 7px;
+}
+
+.discovery-page .section {
+  margin: 28px 0;
+}
+
+.discovery-page .results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.discovery-page .results img {
+  width: 100%;
+  height: 210px;
+  object-fit: contain;
+  background: #0b0e17;
+  border-radius: 8px;
+}
+
+.discovery-page .results h3 {
+  font-size: 16px;
+}
+
+.discovery-page .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.discovery-page textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.discovery-page .notice {
+  border-left: 3px solid #9475ff;
+  padding: 10px 16px;
+  background: #191b30;
+  border-radius: 6px;
+}
+
+.discovery-page .empty {
+  text-align: center;
+  padding: 35px;
+  border: 1px dashed #343b50;
+  border-radius: 14px;
+  color: #aeb6cb;
+}
+
+.discovery-page .empty strong {
+  display: block;
+  color: #edf0fa;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 760px) {
+  .discovery-page aside {
+    position: static;
+    width: auto;
+    padding: 18px;
+  }
+
+  .discovery-page nav {
+    display: flex;
+    margin-top: 12px;
+  }
+
+  .discovery-page main {
+    margin: 0;
+    padding: 20px;
+  }
+
+  .discovery-page .hero {
+    padding: 22px;
+  }
+
+  .discovery-page h1 {
+    font-size: 28px;
+  }
+
+  .discovery-page .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .discovery-page .top {
+    gap: 12px;
+  }
+
+  .discovery-page .search {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,44 @@
+services:
+  merchnado:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: merchnado-studio
+    ports:
+      - "127.0.0.1:8085:8085"
+    environment:
+      STUDIO_PASSWORD: ${STUDIO_PASSWORD:?Set STUDIO_PASSWORD before starting Compose}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET before starting Compose}
+      MERCHNADO_COOKIE_SECURE: ${MERCHNADO_COOKIE_SECURE:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      IMAGE_MODEL: ${IMAGE_MODEL:-gpt-image-1}
+      ETSY_API_KEY: ${ETSY_API_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-}
+      MERCHNADO_ALLOWED_HOSTS: ${MERCHNADO_ALLOWED_HOSTS:-}
+    volumes:
+      - merchnado_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8085, timeout=3); c.request('GET', '/healthz'); r = c.getresponse(); raise SystemExit(0 if r.status == 200 else 1)"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  merchnado_data:
