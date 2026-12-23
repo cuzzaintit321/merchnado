@@ -1,16 +1,22 @@
 name: Validate studio
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt
-      - run: python -m py_compile automation.py social.py research.py
+      - run: pip install -r requirements-app.txt ruff bandit pip-audit
+      - run: python -m py_compile app.py net.py discovery.py research.py automation.py social.py
       - run: python research.py research/observations.csv
       - run: python social.py --help
+      - run: ruff check .
+      - run: bandit -r . -x ./.git
+      # CVE-2026-137940 (Pillow ImageMath signed-int TIFF overflow) has no upstream fix in 13.0.0;
+      # mitigated in code (ImageMath unused and Image.open formats restricted to PNG/JPEG/WEBP).
+      - run: pip-audit -r requirements-app.txt --ignore-vuln CVE-2026-137940

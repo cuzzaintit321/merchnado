@@ -12,4 +12,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements-app.txt
-      - run: python -m unittest -v test_app
+      - run: python -m unittest discover -s . -p "test_*.py" -v
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        env:
+          STUDIO_PASSWORD: ci-validation-placeholder
+          SESSION_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose config -q
+      - name: Build production container image
+        run: docker build -t merchnado:ci .
